@@ -36,7 +36,7 @@ partial class KanaOrbit:Form {
 
  IntPtr owner; // the window being typed into
  int zoom=100;
- bool follow=true,phonetic=true,manual,quitting,hiraganaKey,kataKey;
+ bool follow=true,phonetic=true,manual,quitting;
  volatile bool working;
  readonly SoundPlayer[] audio=new SoundPlayer[5];
  readonly System.Windows.Forms.Timer tracker=new System.Windows.Forms.Timer{Interval=90};
@@ -47,7 +47,7 @@ partial class KanaOrbit:Form {
  protected override void WndProc(ref Message m){
   if(m.Msg==0x21){m.Result=new IntPtr(3);return;}
   if(m.Msg==0x312){KeyAction(m.WParam.ToInt32());return;}
-  if(m.Msg==0x320&&tray!=null)ApplyAccent();
+  if((m.Msg==0x320||m.Msg==0x1A)&&tray!=null)ApplyAccent(); // Windows accent or light/dark setting changed
   base.WndProc(ref m);
  }
 
@@ -91,7 +91,8 @@ partial class KanaOrbit:Form {
  }
  void Track(){
   if(!open)return;
-  if(!menu.Visible&&!held&&owner!=GetForegroundWindow()){Dismiss();return;}
+  IntPtr front=GetForegroundWindow();if(front==IntPtr.Zero)return; // Windows reports none for an instant while focus settles
+  if(!menu.Visible&&!held&&owner!=front){Dismiss();return;}
   // Never slide out from under a hand that is using the mouse.
   if(!follow||held||manual||working||menu.Visible||engaged)return;
   IntPtr w=owner;
@@ -116,6 +117,7 @@ partial class KanaOrbit:Form {
   }
   int fx;reduced=SystemParametersInfo(0x1042,0,out fx,0)&&fx==0;
   open=true;lastCursor=Cursor.Position;
+  if(!Visible||seen==null)LookBehind(at); // still fading out: keep the clean copy from before
   PlaceAt(at,true);Refresh(false);sel=selTo;
   for(int h=0;h<20;h++){before[h]=null;turn[h]=1;}
   Render();Show();TopMost=true;
@@ -125,7 +127,7 @@ partial class KanaOrbit:Form {
   if(!open)return;
   open=false;ReleaseKeys();tracker.Stop();holdTimer.Stop();held=dragging=false;hot=pressed=-1;Wake();
  }
- // Insert and Home: open in that script, swap to it, or close if already there.
+ // The open keys: open in that script, swap to it, or close if already there.
  void Script(bool k){if(open&&kata==k)Dismiss();else SetScript(k);}
  void SetScript(bool k){
   kata=k;
@@ -136,23 +138,22 @@ partial class KanaOrbit:Form {
   InitMap();FormBorderStyle=FormBorderStyle.None;AutoScaleMode=AutoScaleMode.None;StartPosition=FormStartPosition.Manual;
   ClientSize=new Size(320,320);ShowInTaskbar=false;Text="Kana Orbit";
   for(int i=0;i<5;i++){audio[i]=new SoundPlayer(Assembly.GetExecutingAssembly().GetManifestResourceStream(pitch[i]+".wav"));audio[i].Load();}
-  persist=!test&&!preview;LoadSettings();LoadAccent();
+  persist=!test&&!preview;if(test)theme="dark";LoadSettings();LoadAccent();
   for(int h=0;h<20;h++){now[h]=CellAt(h);turn[h]=1;}
   if(test)return;
   BuildMenu();
   var create=Handle;
-  if(!preview){hiraganaKey=RegisterHotKey(Handle,1,0x4000,0x2D);kataKey=RegisterHotKey(Handle,2,0x4000,0x24);}
-  tray=new NotifyIcon{Text=hiraganaKey&&kataKey?"Kana Orbit":"Kana Orbit (shortcut in use)",ContextMenuStrip=menu};
+  if(!preview)ClaimCombos();
+  tray=new NotifyIcon{Text="Kana Orbit",ContextMenuStrip=menu};
   ApplyAccent();tray.Visible=true;
   tray.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left){if(open)Dismiss();else Open();}};
-  if(!preview&&!(hiraganaKey&&kataKey))Tell("Another program is using "+(!hiraganaKey&&!kataKey?"Insert and Home":!hiraganaKey?"Insert":"Home")+". You can still open the wheel from this icon.");
+  if(!preview)ReportCombos();
   tracker.Tick+=(s,e)=>Track();
   holdTimer.Tick+=(s,e)=>{holdTimer.Stop();if(held&&pressed>=0&&pressed<5){audio[pressed].Play();Pulse(pressed);pressed=-1;}};
   Application.Idle+=OnIdle;
   FormClosed+=(s,e)=>{
-   quitting=true;Application.Idle-=OnIdle;ReleaseKeys();tracker.Stop();
-   if(hiraganaKey)UnregisterHotKey(Handle,1);if(kataKey)UnregisterHotKey(Handle,2);
-   tray.Visible=false;tray.Dispose();FreeSurface();
+   quitting=true;Application.Idle-=OnIdle;ReleaseKeys();ReleaseCombos();tracker.Stop();
+   tray.Visible=false;tray.Dispose();FreeSurface();DropGlass();
   };
  }
  void Tell(string text){if(tray!=null)tray.ShowBalloonTip(4000,"Kana Orbit",text,ToolTipIcon.None);}
@@ -319,23 +320,17 @@ partial class KanaOrbit:Form {
   SelectPrefix();Refresh(false);
  }
 
- // Ask the previous build of this same utility to release its keyboard shortcuts.
+ // Starting the program again replaces the running copy, so updating is just running the new file.
  delegate bool WindowCallback(IntPtr hwnd,IntPtr data);
  [DllImport("user32.dll")] static extern bool EnumWindows(WindowCallback cb,IntPtr state);
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w,out uint id);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr w,System.Text.StringBuilder text,int count);
  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr w,uint msg,IntPtr wp,IntPtr lp);
- static void RetireEarlierBuild(){
-  string[] earlier={"7E68DD0A8569F6C2E3F7D6EE72AAC1B7C2DAC87C7C9D7553EA00E882E31DBE3B","DEB2A943EF63372ED697DC5A607A8EBD7636C732FCC094494D8E508D6DE15F2A","5AD2431771D55A39D6F9044B0E4A4092B3A2524DC44D57DA6A2E4D8EA71A5E7C"};
+ static void ReplaceRunning(){
   var self=System.Diagnostics.Process.GetCurrentProcess();
   foreach(var other in System.Diagnostics.Process.GetProcessesByName("KanaOrbit")){
    using(other)try{
     if(other.Id==self.Id||other.SessionId!=self.SessionId)continue;
-    string path=other.MainModule.FileName; // the same file started again also replaces the running copy
-    if(!string.Equals(path,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))
-    using(var hash=System.Security.Cryptography.SHA256.Create())
-    using(var stream=File.OpenRead(path))
-     if(Array.IndexOf(earlier,BitConverter.ToString(hash.ComputeHash(stream)).Replace("-",""))<0)continue;
     EnumWindows(delegate(IntPtr h,IntPtr data){
      uint pid;GetWindowThreadProcessId(h,out pid);if(pid!=other.Id)return true;
      var caption=new System.Text.StringBuilder(128);GetWindowText(h,caption,128);
@@ -373,6 +368,22 @@ partial class KanaOrbit:Form {
    for(int w=0;w<10;w++){f.want=w;f.SetRow(0);for(int i=0;i<10;i++){f.StepRow(1);Check(f.CanUse(f.hot),"arrow row");if(w<5)Check(f.hot<5,"arrow column");}Check(f.row==0,"arrow wrap");}
    f.keys=false;f.hot=-1;f.SetRow(5);f.Act(15);Check(f.variant==1,"row again");f.Act(15);Check(f.variant==2,"row twice");f.Act(15);Check(f.variant==0,"row thrice");
 
+   foreach(string ok in new[]{"Insert","Home","F9","Shift+F1","Ctrl+Space","Ctrl+`","Ctrl+Alt+H","Ctrl+Shift+=","Ctrl+Alt+Shift+Num5","PageDown"}){
+    Combo c;Check(Combo.Parse(ok,out c)&&c.ToString()==ok,"shortcut "+ok);
+   }
+   foreach(string bad in new[]{"","A","5","Space","Shift+A","Ctrl+C","Alt+F4","Alt+H","Esc","Enter","Delete","Left","Ctrl+","nonsense"}){
+    Combo c;Check(!Combo.Parse(bad,out c),"unsafe shortcut "+bad);
+   }
+
+   f.settingsPath=Path.Combine(dir,"settings-test.ini");f.persist=true;
+   Combo.Parse("Ctrl+Alt+H",out f.combos[0]);Combo.Parse("F9",out f.combos[1]);f.theme="light";f.Save();f.theme="dark";
+   f.combos[0]=defaults[0];f.combos[1]=defaults[1];f.LoadSettings();
+   Check(f.combos[0].ToString()=="Ctrl+Alt+H"&&f.combos[1].ToString()=="F9","saved shortcuts");Check(f.theme=="light","saved theme");f.theme="dark";
+   File.WriteAllLines(f.settingsPath,new[]{"hiragana=A","katakana=Insert"});
+   f.combos[0]=defaults[0];f.combos[1]=defaults[1];f.LoadSettings();
+   Check(f.combos[0].Same(defaults[0])&&f.combos[1].Same(defaults[1]),"bad shortcuts fall back");
+   File.Delete(f.settingsPath);f.persist=false;
+
    Action<string,int> shot=(name,scale)=>{f.S=scale;f.Refresh(true);using(var b=f.Frame()){
     Check(b.GetPixel(f.Pixels/2,f.Pixels/2).A==0,"clear centre");b.Save(Path.Combine(dir,name));}f.S=1;};
    f.SetRow(0);shot("wheel.png",2);
@@ -383,6 +394,10 @@ partial class KanaOrbit:Form {
    f.kata=false;f.SetRow(2);f.punctuation=true;f.hot=1;shot("wheel-symbols.png",2);
    f.punctuation=false;f.hot=-1;f.SetRow(5);shot("wheel-100.png",1);
    f.mono=true;f.LoadAccent();f.SetRow(5);shot("wheel-grey.png",2);
+   f.mono=false;f.theme="light";f.LoadAccent();f.SetRow(2);f.hot=2;shot("light-focus.png",2);
+   f.hot=-1;f.row=0;f.pending="ky";f.SelectPrefix();shot("light-romaji.png",2);
+   f.pending="";f.SetRow(2);f.punctuation=true;f.hot=1;shot("light-symbols.png",2);
+   f.punctuation=false;f.hot=-1;f.mono=true;f.LoadAccent();f.SetRow(7);shot("light-grey.png",2);
   }
  }
  [STAThread] static void Main(string[] args){
@@ -395,15 +410,18 @@ partial class KanaOrbit:Form {
    catch(Exception ex){File.WriteAllText(Path.Combine(dir,"check.txt"),ex.ToString());Environment.ExitCode=1;}
    return;
   }
-  // Development: runs beside an installed copy, without Insert/Home or saved settings, and opens at once.
+  // Development: runs beside an installed copy, without saved settings, and opens at once.
+  // It claims no open keys unless two are given: /preview Ctrl+Alt+F9 Ctrl+Alt+F10, then optionally light or dark
   bool preview=mode=="/preview";
-  if(preview){Run(true);return;}
-  RetireEarlierBuild();
-  using(var mutex=new Mutex(false,"Local\\MarkKanaOrbit_v2"))if(Claim(mutex))Run(false);
+  if(preview){Run(true,args);return;}
+  ReplaceRunning();
+  using(var mutex=new Mutex(false,"Local\\MarkKanaOrbit_v2"))if(Claim(mutex))Run(false,args);
  }
- static void Run(bool preview){
+ static void Run(bool preview,string[] args){
   using(var f=new KanaOrbit(false,preview)){
    f.FormClosed+=(s,e)=>Application.ExitThread();
+   if(preview&&args.Length>2&&Combo.Parse(args[1],out f.combos[0])&&Combo.Parse(args[2],out f.combos[1]))f.ClaimCombos();
+   if(preview&&args.Length>3){f.theme=args[3];f.ApplyAccent();}
    if(preview)f.BeginInvoke((Action)f.Open);
    Application.Run();
   }

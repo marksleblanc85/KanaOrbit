@@ -13,7 +13,6 @@ partial class KanaOrbit {
  // Two bands of ten segments, all exactly Gap apart. Highlights fill a segment edge to edge.
  const float R=160,Rim=158,Hole=48,Seam=100,Gap=4,Corner=7;
  const float InnerMid=74,OuterMid=129;
- static readonly Color Plate=Color.FromArgb(24,24,26),Tile=Color.FromArgb(64,64,68),TileLow=Color.FromArgb(47,47,51),Ink=Color.FromArgb(250,250,250);
 
  float S=1; // physical pixels per logical unit
  int Pixels{get{return (int)Math.Ceiling(2*R*S);}}
@@ -86,8 +85,29 @@ partial class KanaOrbit {
  static Color Fade(Color c,double a){return Color.FromArgb((int)Math.Round(255*Math.Max(0,Math.Min(1,a))),c);}
  static Color Mix(Color a,Color b,double t){t=Math.Max(0,Math.Min(1,t));return Color.FromArgb((int)(a.R+(b.R-a.R)*t),(int)(a.G+(b.G-a.G)*t),(int)(a.B+(b.B-a.B)*t));}
 
- // ---- Accent: the Windows accent colour, or plain white. Everything else is grey.
- bool mono;
+ // ---- Colour: greys for the light or dark theme, and one accent for the selection.
+ // Gutter tints the gaps, Tile holds kana, TileLow holds rows and tools, Touch lays over a tile on hover.
+ string theme="windows"; // windows, light or dark
+ bool light,mono;
+ Color Gutter,Tile,TileLow,Ink,Touch,Surface;
+ void LoadTheme(){
+  light=theme=="light";
+  if(theme=="windows"){
+   object v=null;
+   try{v=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",null);}catch(Exception){}
+   light=v is int&&(int)v==1;
+  }
+  object see=null;
+  try{see=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","EnableTransparency",null);}catch(Exception){}
+  clear=!(see is int&&(int)see==0);
+  Func<int,int,int,Color> c=Color.FromArgb;
+  Gutter=light?c(100,100,106):c(24,24,26);
+  Tile=light?c(253,253,254):c(64,64,68);
+  TileLow=light?c(234,234,237):c(47,47,51);
+  Ink=light?c(26,26,28):c(250,250,250);
+  Touch=light?Color.Black:Color.White;
+  Surface=light?c(249,249,250):c(24,24,26);
+ }
  Color accent=Color.White,onAccent=Color.Black;
  static double Luma(Color c){
   Func<int,double> f=v=>{double x=v/255.0;return x<=.03928?x/12.92:Math.Pow((x+.055)/1.055,2.4);};
@@ -95,13 +115,14 @@ partial class KanaOrbit {
  }
  static double Contrast(Color a,Color b){double x=Luma(a),y=Luma(b);return (Math.Max(x,y)+.05)/(Math.Min(x,y)+.05);}
  void LoadAccent(){
-  accent=Color.FromArgb(240,240,240);
+  LoadTheme();
+  accent=light?Color.FromArgb(44,44,48):Color.FromArgb(240,240,240);
   if(!mono){
    object v=null;
    try{v=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\DWM","AccentColor",null);}catch(Exception){}
    if(v is int){int n=(int)v;accent=Color.FromArgb(n&255,(n>>8)&255,(n>>16)&255);}
    else accent=Color.FromArgb(255,SystemColors.Highlight);
-   for(int i=0;i<12&&Contrast(accent,Plate)<3;i++)accent=Mix(accent,Color.White,.1); // very dark accents stay visible
+   for(int i=0;i<12&&Contrast(accent,light?TileLow:Surface)<3;i++)accent=Mix(accent,Touch,.1); // keep any accent visible on the tiles
   }
   onAccent=Contrast(Color.White,accent)>=3.6?Color.White:Color.FromArgb(18,18,20);
  }
@@ -169,7 +190,7 @@ partial class KanaOrbit {
    double t=clock.Elapsed.TotalSeconds,dt=Math.Min(.05,t-last);last=t;
    bool busy=Step(dt);
    Render();
-   if(!open&&shown==0){Hide();Array.Clear(pulse,0,20);Array.Clear(heat,0,20);busy=false;}
+   if(!open&&shown==0){Hide();DropGlass();Array.Clear(pulse,0,20);Array.Clear(heat,0,20);busy=false;}
    if(!busy)animating=false;
    else if(DwmFlush()!=0)Thread.Sleep(8);
   }
@@ -185,20 +206,21 @@ partial class KanaOrbit {
 
   // A faint backing tints the seams, so the pointer never falls through between two segments.
   double full=alpha/255.0,seam=full*.3,tile=1-(1-full)/(1-seam);
-  using(var disc=new GraphicsPath())using(var b=new SolidBrush(Fade(Plate,seam))){
+  bool glass=Glassy;if(glass){tile=Math.Pow(full,3)*.62;AimGlass(grow);}
+  using(var disc=new GraphicsPath())using(var b=new SolidBrush(Fade(Gutter,seam))){
    float o=Rim,n=Hole;
    disc.AddEllipse(-o,-o,2*o,2*o);disc.AddEllipse(-n,-n,2*n,2*n);g.FillPath(b,disc);
   }
   for(int h=0;h<20;h++){
    Cell a=before[h]??now[h],b=now[h];float t=Smooth(turn[h]);
    double live=(a.Enabled?1-t:0)+(b.Enabled?t:0),bright=h>=10?0:(a.Quiet?0:1-t)+(b.Quiet?0:t);
-   using(var p=Wedge(h%10,h>=10))using(var fill=new SolidBrush(Fade(Mix(TileLow,Tile,bright),tile*(.45+.55*live))))g.FillPath(fill,p);
+   using(var p=Wedge(h%10,h>=10))using(var fill=new SolidBrush(Fade(Mix(TileLow,Tile,bright),tile*(.45+.55*live)))){if(glass)g.FillPath(frostBrush,p);g.FillPath(fill,p);if(glass)using(var edge=new Pen(Fade(Color.White,(light?.5:.12)*live),1)){g.SetClip(p);g.DrawPath(edge,p);g.ResetClip();}}
   }
   for(int h=0;h<20;h++){
    float lift=.13f*heat[h]*(now[h].Enabled||h>=10?1:0)+.07f*push[h];
    if(lift<.004&&pulse[h]<.01)continue;
    using(var p=Wedge(h%10,h>=10)){
-    if(lift>=.004)using(var b=new SolidBrush(Fade(Color.White,lift)))g.FillPath(b,p);
+    if(lift>=.004)using(var b=new SolidBrush(Fade(Touch,lift)))g.FillPath(b,p);
     if(pulse[h]>=.01)using(var b=new SolidBrush(Fade(accent,pulse[h])))g.FillPath(b,p);
    }
   }

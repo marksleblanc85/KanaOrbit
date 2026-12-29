@@ -10,6 +10,11 @@ OPEN
   Home              Katakana (READINGS IN UPPERCASE)
   Press the same key again, or Esc, to close. Switching apps also closes it.
 
+CHANGE THE OPEN KEYS
+  Right-click the tray icon, open Shortcuts, choose Hiragana or Katakana, then press the key you want.
+  Function keys, Insert, Home, End, Page Up, Page Down, Pause and Scroll Lock can be used alone.
+  Letters, numbers and punctuation need two of Ctrl, Alt and Shift, such as Ctrl+Alt+H. Ctrl+Space also works.
+
 MOUSE
   Scroll            Change row
   Click             Choose a row, or type a letter
@@ -41,9 +46,12 @@ The bottom of the wheel holds ん, the long vowel, symbols, the comma and marks.
 
 GOOD TO KNOW
   While the wheel is open it uses the arrow, letter, hyphen and apostrophe keys. They are released when it closes.
-  Insert and Home keep their wheel function in every app until you quit from the tray.
+  The open keys (Insert and Home unless you change them) keep their wheel function in every app until you quit from the tray.
   The open centre lets clicks through to your text. The wheel follows the text cursor, but holds still while the mouse is on it.
-  Colours come from Windows: the highlight is your accent colour. Choose Highlight > Greyscale in the menu for none.
+  Light or dark matches Windows. Choose Theme in the menu to fix it.
+  The highlight is your Windows accent colour. Choose Highlight > Greyscale in the menu for none.
+  Frosted glass can be turned off in the menu. It is a blurred picture of the screen taken as the wheel opens,
+  never saved, and dropped when the wheel closes.
   Animation is skipped if it is turned off in Windows.
   Settings are kept in KanaOrbit.ini beside the program.
   Games, protected fields and apps running as administrator may not accept input.
@@ -55,7 +63,7 @@ BUILD
   KanaOrbit.exe /test <folder>   Self-test, and pictures of the wheel
   KanaOrbit.exe /preview         Open beside a running copy, without shortcuts
 
-Vowel recordings adapted from Hakatanoshio117117 on Wikimedia Commons, public domain. Converted to mono WAV and level adjusted.
+Vowel recordings adapted from Hakatanoshio117117 on Wikimedia Commons, public domain. Trimmed to one utterance each, converted to mono WAV and level adjusted.
 https://commons.wikimedia.org/wiki/File:Ja-A.oga
 https://commons.wikimedia.org/wiki/File:Japanese_I.ogg
 https://commons.wikimedia.org/wiki/File:Japanese_U.ogg
