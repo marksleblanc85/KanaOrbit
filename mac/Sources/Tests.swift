@@ -1,0 +1,132 @@
+import AppKit
+
+/// `--test <folder>` checks the logic and saves pictures of the wheel.
+enum SelfTest {
+    static var failures = 0
+    static func check(_ ok: Bool, _ what: String) { if !ok { failures += 1; print("FAIL \(what)") } }
+    static func run(_ folder: String) -> Int32 {
+        let c = Controller(), k = c.kana
+        for e in Kana.examples {
+            let key = String(e.prefix { $0.isASCII || $0 == "'" }), want = String(e.dropFirst(key.count))
+            k.pending = ""; k.afterNN = false
+            var got = ""
+            for ch in key {
+                if ch == "'" { got += k.pending == "n" ? "ん" : ""; k.pending = ""; k.afterNN = false } else { got += k.parse(ch) }
+            }
+            check(got == want, "romaji \(key): \(got) not \(want)")
+        }
+        k.pending = ""; k.afterNN = false
+        for i in 0..<10 {
+            k.row = 2; k.variant = 1; c.act(7)
+            check(k.punctuation && k.cell(i).text == Kana.symbols[i], "symbol \(i)")
+            c.act(i); check(!k.punctuation && k.row == 2 && k.variant == 1, "symbol return")
+        }
+        k.pending = "n"; check(c.finishSymbol("！") == "ん！", "n before symbol")
+        check(Ring.hit(.zero) == nil && Ring.hit(CGPoint(x: -159, y: -159)) == nil, "open centre")
+        for h in 0..<20 { check(Ring.hit(Ring.mid(h)) == h, "slot \(h)") }
+        for kata in [false, true] {
+            k.kata = kata
+            var set = Set<String>()
+            for r in 0..<10 { k.row = r; k.variant = 0; for h in 0..<6 where k.cell(h).enabled { set.insert(k.cell(h).text) } }
+            check(set.count == 46, "kana \(set.count)")
+        }
+        k.kata = false
+        for w in 0..<10 {
+            c.testArrows(w); c.setRow(0)
+            for _ in 0..<10 { c.stepRow(1); check(c.canUse(c.view.hot!), "arrow row"); if w < 5 { check(c.view.hot! < 5, "arrow column") } }
+            check(k.row == 0, "arrow wrap")
+        }
+        c.testArrows(nil); c.setRow(5)
+        for v in [1, 2, 0] { c.act(15); check(k.variant == v, "row again \(v)") }
+
+        for d in Combo.defaults { check(Combo(saved: d.saved) == d, "saved shortcut") }
+        check(Combo.defaults[0].label == "⌃⌥H", "shortcut label")
+        check(Combo.from(code: 101, mods: 0, typed: "") != nil, "F9 alone")
+        for (code, mods) in [(0, 0), (0, 256), (8, 256), (53, 6144), (36, 6144), (49, 0), (0, 768)] { check(Combo.from(code: code, mods: UInt32(mods), typed: "a") == nil, "unsafe shortcut \(code) \(mods)") }
+        let name = "KanaOrbitTest", d = UserDefaults(suiteName: name)!
+        d.removePersistentDomain(forName: name)
+        let s = Settings(); s.load(d); s.theme = "light"; s.size = 125; s.follow = false; s.combos[0] = Combo.from(code: 101, mods: 0, typed: "")!; s.save()
+        let t = Settings(); t.load(d); check(t.theme == "light" && t.size == 125 && !t.follow && t.combos[0].name == "F9", "saved settings")
+        d.set(s.combos[0].saved, forKey: "katakana"); t.load(d); check(t.combos == Combo.defaults, "clashing shortcuts fall back")
+        d.removePersistentDomain(forName: name)
+        check(Speech.isJapanese("漢字") && Speech.isJapanese("aカ") && !Speech.isJapanese("hello, 1"), "japanese text")
+        check(Kana.katakana("きゃ") == "キャ" && Kana.katakana("は") == "ハ", "sounded kana")
+        print("voices: \(c.speech.voices.map { "\($0.name)/\($0.quality.rawValue)/\($0.gender == .female ? "f" : "-")" })")
+        print("fonts: \(WheelView.faces.map { "\($0.font) \(NSFont(name: $0.font, size: 12) != nil)" })")
+
+        let v = c.view
+        let blue = RGB(0, 122, 255)
+        func shot(_ name: String, light: Bool = false, grey: Bool = false, hot: Int? = nil) {
+            v.palette = Palette(light: light, accent: grey ? nil : blue); v.hot = hot; v.open = true; v.reset(); v.sync(instant: true); _ = v.step(99); v.settle()
+            let data = Artwork.png(640) { g in
+                g.setFillColor(light ? CGColor(gray: 0.86, alpha: 1) : CGColor(gray: 0.3, alpha: 1)); g.fill(CGRect(x: 0, y: 0, width: 640, height: 640))
+                g.translateBy(x: 320, y: 320); g.scaleBy(x: 2, y: -2); v.paint(g)
+            }
+            do { try data.write(to: URL(fileURLWithPath: "\(folder)/\(name).png")) } catch { check(false, "save \(name)") }
+        }
+        v.glassy = false
+        c.setRow(2); shot("dark", hot: 2)
+        k.row = 0; k.pending = "ky"; k.selectPrefix(); shot("romaji")
+        k.pending = ""; k.kata = true; c.setRow(7); shot("katakana-light", light: true)
+        k.kata = false; c.setRow(2); k.punctuation = true; shot("symbols-grey", grey: true, hot: 1)
+        print(failures == 0 ? "PASS" : "\(failures) FAILED")
+        return failures == 0 ? 0 : 1
+    }
+}
+
+/// `--live <folder>` opens a text window, drives the wheel with real key and mouse events, and photographs it.
+final class LiveTest: NSObject, NSApplicationDelegate {
+    private let folder: String, c = Controller()
+    private var window: NSWindow!, text: NSTextView!, failures = 0
+    init(_ folder: String) { self.folder = folder }
+    private func check(_ ok: Bool, _ what: String) { print("\(ok ? "ok  " : "FAIL") \(what)"); fflush(stdout); if !ok { failures += 1 } }
+    private func wait(_ s: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: s)) }
+    private func press(_ code: CGKeyCode, shift: Bool = false) {
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: code, keyDown: down)!
+            e.flags = shift ? .maskShift : []
+            e.post(tap: .cghidEventTap); wait(0.03)
+        }
+    }
+    private func mouse(_ h: Int, _ kinds: [CGEventType], hold: Double = 0.05) {
+        let f = c.panel.frame, m = Ring.mid(h), top = NSScreen.screens[0].frame.maxY
+        let p = CGPoint(x: f.midX + m.x, y: top - f.midY + m.y)
+        for k in kinds {
+            CGEvent(mouseEventSource: nil, mouseType: k, mouseCursorPosition: p, mouseButton: k == .rightMouseDown || k == .rightMouseUp ? .right : .left)!.post(tap: .cghidEventTap)
+            wait(hold)
+        }
+    }
+    private func photo(_ name: String) {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "\(folder)/\(name).png"]
+        try? p.run(); p.waitUntilExit()
+    }
+    private func expect(_ s: String, _ what: String) { wait(0.25); check(text.string == s, "\(what): \(text.string)"); text.string = "" }
+
+    func applicationDidFinishLaunching(_ note: Notification) { Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { _ in self.go() } }
+    private func go() {
+        window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 620, height: 460), styleMask: [.titled], backing: .buffered, defer: false)
+        window.title = "Notes"; window.isReleasedWhenClosed = false
+        text = NSTextView(frame: window.contentLayoutRect); text.font = .systemFont(ofSize: 26); text.textContainerInset = NSSize(width: 290, height: 200)
+        text.isAutomaticSpellingCorrectionEnabled = false; text.isAutomaticTextReplacementEnabled = false
+        window.contentView = text; window.makeKeyAndOrderFront(nil); window.makeFirstResponder(text)
+        NSApp.activate(ignoringOtherApps: true); wait(1)
+        let trusted = AXIsProcessTrusted()
+        print("accessibility \(trusted), front \(Controller.front == getpid())")
+        guard trusted else { print("SKIP live input: this Mac has not allowed accessibility"); exit(0) }
+        c.setScript(false); wait(0.5)
+        check(c.open && c.panel.isVisible && c.view.shown == 1, "opens")
+        for k in [45, 14, 40, 31] { press(CGKeyCode(k)) } // neko
+        expect("ねこ", "romaji"); photo("live-romaji")
+        press(1); wait(0.1); press(51); expect("", "delete cancels unfinished romaji")
+        press(125); press(124); press(36); expect("き", "arrows and Return")
+        press(18, shift: true); expect("！", "exclamation mark")
+        mouse(12, [.mouseMoved, .leftMouseDown, .leftMouseUp]); mouse(0, [.mouseMoved, .leftMouseDown, .leftMouseUp]); expect("さ", "mouse"); photo("live-mouse")
+        text.string = "あい"; text.setSelectedRange(NSRange(location: 2, length: 0)); mouse(1, [.mouseMoved, .rightMouseDown, .rightMouseUp]); expect("あ", "right-click erases")
+        mouse(0, [.leftMouseDown], hold: 0.7); let spoke = c.speech.speaking; mouse(0, [.leftMouseUp]); check(spoke, "hold speaks"); expect("", "hold types nothing")
+        c.setScript(true); press(45); press(0); expect("ナ", "katakana")
+        press(53); wait(0.5); check(!c.open && !c.panel.isVisible, "Esc closes")
+        press(0); expect("a", "keys are free after closing")
+        let light = c.settings; light.theme = "light"; c.setScript(false); wait(0.5); photo("live-light"); c.dismiss()
+        print(failures == 0 ? "LIVE PASS" : "LIVE \(failures) FAILED"); exit(failures == 0 ? 0 : 1)
+    }
+}

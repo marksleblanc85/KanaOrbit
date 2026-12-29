@@ -1,0 +1,30 @@
+name: Mac build
+on:
+  push:
+    branches: [mac]
+    paths: ['mac/**', '.github/workflows/mac.yml']
+permissions:
+  contents: write
+concurrency: { group: mac, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: mkdir -p out; bash mac/build.sh 2>&1 | tee out/build.txt; exit ${PIPESTATUS[0]}
+      - name: Self-test
+        run: '"mac/build/Kana Orbit.app/Contents/MacOS/KanaOrbit" --test out 2>&1 | tee out/test.txt; exit ${PIPESTATUS[0]}'
+      - name: Live test
+        timeout-minutes: 2
+        run: '"mac/build/Kana Orbit.app/Contents/MacOS/KanaOrbit" --live out 2>&1 | tee out/live.txt; exit ${PIPESTATUS[0]}'
+      # The app and test pictures go to the mac-build branch, which always holds only the latest build.
+      - name: Publish result
+        if: always()
+        run: |
+          cp mac/build/KanaOrbit-mac.zip mac/build/KanaOrbit.iconset/icon_256x256.png out/ 2>/dev/null || true
+          echo "$GITHUB_SHA ${{ job.status }}" > out/commit.txt
+          cd out && git init -q -b mac-build && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Mac build of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" mac-build
