@@ -40,7 +40,13 @@ enum Focus {
     static func element() -> AXUIElement? {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.25)
-        guard let v = get(system, kAXFocusedUIElementAttribute), CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
+        var found = get(system, kAXFocusedUIElementAttribute)
+        if found == nil, let front = NSWorkspace.shared.frontmostApplication { // some apps answer only when asked directly
+            let app = AXUIElementCreateApplication(front.processIdentifier)
+            AXUIElementSetMessagingTimeout(app, 0.25)
+            found = get(app, kAXFocusedUIElementAttribute)
+        }
+        guard let v = found, CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
         let e = v as! AXUIElement
         AXUIElementSetMessagingTimeout(e, 0.25)
         return e
@@ -58,6 +64,11 @@ enum Focus {
               let got = v, CFGetTypeID(got) == AXValueGetTypeID() else { return nil }
         var b = CGRect.zero
         return AXValueGetValue(got as! AXValue, .cgRect, &b) ? b : nil
+    }
+    static func text(_ e: AXUIElement, _ range: CFRange) -> String? {
+        var r = range, v: CFTypeRef?
+        guard let asked = AXValueCreate(.cfRange, &r), AXUIElementCopyParameterizedAttributeValue(e, kAXStringForRangeParameterizedAttribute as CFString, asked, &v) == .success else { return nil }
+        return v as? String
     }
     static func frame(_ e: AXUIElement) -> CGRect? {
         guard let p = get(e, kAXPositionAttribute), let s = get(e, kAXSizeAttribute), CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID() else { return nil }

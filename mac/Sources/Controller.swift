@@ -131,14 +131,11 @@ final class Controller: NSObject, WheelMouse {
             return b
         }
         var p: CGPoint?
-        let before = bounds(r.location - 1, 1), here = bounds(r.location, 0)
-        if r.length > 0, let b = bounds(r.location, 1) { p = CGPoint(x: b.minX, y: b.midY) }
-        else if let b = before, let h = here {
-            // Many apps report a bare cursor one line too high but letters correctly, so measure the error on the letter before.
-            let error = bounds(r.location - 1, 0).map { b.minY - $0.minY } ?? 0
-            p = CGPoint(x: h.minX, y: h.midY + (abs(error) < b.height * 1.6 ? error : 0))
-        }
-        else if let b = before { p = CGPoint(x: b.maxX, y: b.midY) }
+        // Letters are measured correctly, but many apps report a bare cursor one line too high. So go by the letter beside it.
+        let before = r.length > 0 ? nil : bounds(r.location - 1, 1), here = bounds(r.location, 0)
+        let newLine = before != nil && ["\n", "\r", "\r\n", "\u{2028}", "\u{2029}"].contains(Focus.text(f, CFRange(location: r.location - 1, length: 1)) ?? "")
+        if let b = before, !newLine { p = CGPoint(x: b.maxX, y: b.midY) }
+        else if let b = before, bounds(r.location, 1) == nil { p = CGPoint(x: here?.minX ?? b.minX, y: b.midY + b.height) } // a last, empty line
         else if let b = bounds(r.location, 1) { p = CGPoint(x: b.minX, y: b.midY) }
         else if let h = here { p = CGPoint(x: h.minX, y: h.midY + h.height) }
         // An empty field may have nothing to measure, so use where its first letter would go.
