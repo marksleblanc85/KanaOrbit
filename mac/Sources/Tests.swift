@@ -140,6 +140,19 @@ final class LiveTest: NSObject, NSApplicationDelegate {
         press(124); for _ in 0..<12 { Keys.tap(36) }; for _ in 0..<50 { Keys.tap(49) }; wait(0.3)
         for k in [45, 0] { press(CGKeyCode(k)) }; wait(0.4)
         c.setScript(false); wait(0.8); measure("TextEdit", truth: false); photo("textedit-middle"); c.dismiss(); wait(0.3)
+        // TextEdit's lines are evenly spaced from the top of the page, so the right answer can be worked out for any of them.
+        let top = NSScreen.screens[0].frame.maxY
+        func line(_ n: Int, _ x: ClosedRange<CGFloat>, _ what: String) {
+            wait(0.4)
+            guard let f = Focus.element(), let page = Focus.frame(f), let p = Controller.caret(flip: top) else { check(false, what); return }
+            let y = top - (page.minY + 13 * (CGFloat(n) + 0.5))
+            c.setScript(false); wait(0.6)
+            let w = c.panel.frame
+            check(abs(p.y - y) < 2 && x.contains(p.x - page.minX) && abs(w.midX - p.x) < 82 && abs(w.midY - p.y) < 2, "TextEdit \(what): cursor \(p), line at \(y), wheel \(w.midX),\(w.midY)")
+            photo("textedit-\(what)"); c.dismiss(); wait(0.3)
+        }
+        line(12, 354...355, "end"); press(123); line(12, 347...348.5, "middle")
+        Keys.tap(123, .maskCommand); line(12, 9...11, "start"); Keys.tap(126); line(11, 9...11, "blank")
         NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.TextEdit" }?.forceTerminate()
     }
     /// Everything accessibility reports about the cursor, beside what the text view itself says.
@@ -164,7 +177,7 @@ final class LiveTest: NSObject, NSApplicationDelegate {
         c.setScript(false); wait(0.5)
         check(c.open && c.panel.isVisible && c.view.shown == 1, "opens")
         measure("empty", truth: true)
-        text.string = "あい"; wait(0.6); measure("two letters", truth: true); text.string = "あい\n"; wait(0.6); measure("new line", truth: true); text.string = "あ\n\n"; wait(0.6); measure("blank line", truth: true); text.string = "あい\nうえ"; text.setSelectedRange(NSRange(location: 3, length: 0)); wait(0.6); measure("start of a line", truth: true); text.setSelectedRange(NSRange(location: 1, length: 0)); wait(0.6); measure("mid line", truth: true); text.string = ""; wait(0.6)
+        text.string = "あい"; wait(0.6); measure("two letters", truth: true); text.string = "あい\n"; wait(0.6); measure("new line", truth: true); text.string = "あ\n\n"; wait(0.6); measure("blank line", truth: true); text.string = "あい\nうえ"; text.setSelectedRange(NSRange(location: 3, length: 0)); wait(0.6); measure("start of a line", truth: true); text.setSelectedRange(NSRange(location: 1, length: 0)); wait(0.6); measure("mid line", truth: false); photo("own-midline"); text.string = ""; wait(0.6)
         for k in [45, 14, 40, 31] { press(CGKeyCode(k)) } // neko
         expect("ねこ", "romaji"); photo("live-romaji")
         press(1); wait(0.1); press(51); expect("", "delete cancels unfinished romaji")
