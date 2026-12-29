@@ -122,6 +122,7 @@ final class LiveTest: NSObject, NSApplicationDelegate {
         wait(1.5)
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none"
         check(front == "com.apple.TextEdit", "TextEdit in front: \(front)")
+        measure("TextEdit empty", truth: false)
         let caret = Controller.caret(flip: NSScreen.screens[0].frame.maxY)
         check(caret != nil, "finds its cursor: \(caret.map { "\($0)" } ?? "none")")
         c.setScript(false); wait(0.6)
@@ -146,7 +147,7 @@ final class LiveTest: NSObject, NSApplicationDelegate {
         let top = NSScreen.screens[0].frame.maxY
         guard let f = Focus.element(), let r = Focus.range(f) else { print("     \(what): no element"); return }
         print("     \(what): range \(r.location),\(r.length) zero \(Focus.bounds(f, r).map { "\($0)" } ?? "-") before \(Focus.bounds(f, CFRange(location: r.location - 1, length: 1)).map { "\($0)" } ?? "-") frame \(Focus.frame(f).map { "\($0)" } ?? "-") caret \(Controller.caret(flip: top).map { "\($0)" } ?? "-")")
-        if truth { let t = text.firstRect(forCharacterRange: text.selectedRange(), actualRange: nil); print("     true caret \(t.minX),\(t.midY)") }
+        if truth { let t = text.firstRect(forCharacterRange: text.selectedRange(), actualRange: nil), q = c.panel.frame; check(abs(q.midX - t.minX) < 3 && abs(q.midY - t.midY) < 3, "centres on the cursor, \(what): off by \(q.midX - t.minX), \(q.midY - t.midY)") }
         print("     wheel \(c.panel.frame.midX),\(c.panel.frame.midY)"); fflush(stdout)
     }
     private func go() {
@@ -163,7 +164,7 @@ final class LiveTest: NSObject, NSApplicationDelegate {
         c.setScript(false); wait(0.5)
         check(c.open && c.panel.isVisible && c.view.shown == 1, "opens")
         measure("empty", truth: true)
-        text.string = "あい"; wait(0.6); measure("two letters", truth: true); text.string = ""; wait(0.6)
+        text.string = "あい"; wait(0.6); measure("two letters", truth: true); text.string = "あい\n"; wait(0.6); measure("new line", truth: true); text.string = "あ\n\n"; wait(0.6); measure("blank line", truth: true); text.string = ""; wait(0.6)
         for k in [45, 14, 40, 31] { press(CGKeyCode(k)) } // neko
         expect("ねこ", "romaji"); photo("live-romaji")
         press(1); wait(0.1); press(51); expect("", "delete cancels unfinished romaji")

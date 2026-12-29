@@ -125,17 +125,23 @@ final class Controller: NSObject, WheelMouse {
     }
     /// The text cursor of whatever has focus, in screen coordinates.
     static func caret(flip: CGFloat) -> CGPoint? {
-        guard let f = Focus.element(), !Focus.isSecure(f), var r = Focus.range(f) else { return nil }
-        r.length = max(0, r.length)
+        guard let f = Focus.element(), !Focus.isSecure(f), let r = Focus.range(f) else { return nil }
         func bounds(_ loc: Int, _ len: Int) -> CGRect? {
             guard loc >= 0, let b = Focus.bounds(f, CFRange(location: loc, length: len)), b.height > 2, b.height < 300 else { return nil }
             return b
         }
         var p: CGPoint?
-        if let b = bounds(r.location, r.length) { p = CGPoint(x: b.minX, y: b.midY) }
+        let before = bounds(r.location - 1, 1), here = bounds(r.location, 0)
+        if r.length > 0, let b = bounds(r.location, 1) { p = CGPoint(x: b.minX, y: b.midY) }
+        else if let b = before, let h = here {
+            // Many apps report a bare cursor one line too high but letters correctly, so measure the error on the letter before.
+            let error = bounds(r.location - 1, 0).map { b.minY - $0.minY } ?? 0
+            p = CGPoint(x: h.minX, y: h.midY + (abs(error) < b.height * 1.6 ? error : 0))
+        }
+        else if let b = before { p = CGPoint(x: b.maxX, y: b.midY) }
         else if let b = bounds(r.location, 1) { p = CGPoint(x: b.minX, y: b.midY) }
-        else if let b = bounds(r.location - 1, 1) { p = CGPoint(x: b.maxX, y: b.midY) }
-        // An empty field has no letters to measure, so use where its first one would go.
+        else if let h = here { p = CGPoint(x: h.minX, y: h.midY + h.height) }
+        // An empty field may have nothing to measure, so use where its first letter would go.
         else if r.location == 0, let b = Focus.frame(f), b.width > 0 { p = CGPoint(x: b.minX + 6, y: b.height < 60 ? b.midY : b.minY + 14) }
         guard let q = p, q != .zero else { return nil }
         return CGPoint(x: q.x, y: flip - q.y) // accessibility measures down from the top of the main screen
