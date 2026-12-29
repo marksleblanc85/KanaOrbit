@@ -59,6 +59,11 @@ enum Focus {
         var b = CGRect.zero
         return AXValueGetValue(got as! AXValue, .cgRect, &b) ? b : nil
     }
+    static func frame(_ e: AXUIElement) -> CGRect? {
+        guard let p = get(e, kAXPositionAttribute), let s = get(e, kAXSizeAttribute), CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID() else { return nil }
+        var r = CGRect.zero
+        return AXValueGetValue(p as! AXValue, .cgPoint, &r.origin) && AXValueGetValue(s as! AXValue, .cgSize, &r.size) ? r : nil
+    }
     static func selectedText(_ e: AXUIElement) -> String? { get(e, kAXSelectedTextAttribute) as? String }
 }
 

@@ -19,7 +19,9 @@ jobs:
       - name: Live test
         if: success() || failure()
         timeout-minutes: 2
-        run: '"mac/build/Kana Orbit.app/Contents/MacOS/KanaOrbit" --live out 2>&1 | tee out/live.txt; exit ${PIPESTATUS[0]}'
+        run: |
+          defaults write com.apple.universalaccess reduceTransparency -bool false || sudo defaults write com.apple.universalaccess reduceTransparency -bool false || true
+          "mac/build/Kana Orbit.app/Contents/MacOS/KanaOrbit" --live out 2>&1 | tee out/live.txt; exit ${PIPESTATUS[0]}
       # The app and test pictures go to the mac-build branch, which always holds only the latest build.
       - name: Publish result
         if: always()

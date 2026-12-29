@@ -135,6 +135,8 @@ final class Controller: NSObject, WheelMouse {
         if let b = bounds(r.location, r.length) { p = CGPoint(x: b.minX, y: b.midY) }
         else if let b = bounds(r.location, 1) { p = CGPoint(x: b.minX, y: b.midY) }
         else if let b = bounds(r.location - 1, 1) { p = CGPoint(x: b.maxX, y: b.midY) }
+        // An empty field has no letters to measure, so use where its first one would go.
+        else if r.location == 0, let b = Focus.frame(f), b.width > 0 { p = CGPoint(x: b.minX + 6, y: b.height < 60 ? b.midY : b.minY + 14) }
         guard let q = p, q != .zero else { return nil }
         return CGPoint(x: q.x, y: flip - q.y) // accessibility measures down from the top of the main screen
     }

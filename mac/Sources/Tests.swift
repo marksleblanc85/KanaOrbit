@@ -135,8 +135,19 @@ final class LiveTest: NSObject, NSApplicationDelegate {
         var got: String?, done = false
         DispatchQueue.global().async { let s = Speech.highlighted(); DispatchQueue.main.async { got = s; done = true } }
         for _ in 0..<30 where !done { wait(0.1) }
-        check(got?.trimmingCharacters(in: .whitespacesAndNewlines) == "すしそ", "types into it and reads the selection: \(got ?? "nothing")")
+        check(got?.trimmingCharacters(in: .whitespacesAndNewlines) == "すしぞ", "types into it and reads the selection: \(got ?? "nothing")")
+        press(124); for _ in 0..<12 { Keys.tap(36) }; for _ in 0..<50 { Keys.tap(49) }; wait(0.3)
+        for k in [45, 0] { press(CGKeyCode(k)) }; wait(0.4)
+        c.setScript(false); wait(0.8); measure("TextEdit", truth: false); photo("textedit-middle"); c.dismiss(); wait(0.3)
         NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.TextEdit" }?.forceTerminate()
+    }
+    /// Everything accessibility reports about the cursor, beside what the text view itself says.
+    private func measure(_ what: String, truth: Bool) {
+        let top = NSScreen.screens[0].frame.maxY
+        guard let f = Focus.element(), let r = Focus.range(f) else { print("     \(what): no element"); return }
+        print("     \(what): range \(r.location),\(r.length) zero \(Focus.bounds(f, r).map { "\($0)" } ?? "-") before \(Focus.bounds(f, CFRange(location: r.location - 1, length: 1)).map { "\($0)" } ?? "-") frame \(Focus.frame(f).map { "\($0)" } ?? "-") caret \(Controller.caret(flip: top).map { "\($0)" } ?? "-")")
+        if truth { let t = text.firstRect(forCharacterRange: text.selectedRange(), actualRange: nil); print("     true caret \(t.minX),\(t.midY)") }
+        print("     wheel \(c.panel.frame.midX),\(c.panel.frame.midY)"); fflush(stdout)
     }
     private func go() {
         window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 620, height: 460), styleMask: [.titled], backing: .buffered, defer: false)
@@ -146,10 +157,13 @@ final class LiveTest: NSObject, NSApplicationDelegate {
         window.contentView = text; window.makeKeyAndOrderFront(nil); window.makeFirstResponder(text)
         NSApp.activate(ignoringOtherApps: true); wait(1)
         let trusted = AXIsProcessTrusted()
+        print("reduce transparency \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)")
         print("accessibility \(trusted), front \(Controller.front == getpid())")
         guard trusted else { print("SKIP live input: this Mac has not allowed accessibility"); exit(0) }
         c.setScript(false); wait(0.5)
         check(c.open && c.panel.isVisible && c.view.shown == 1, "opens")
+        measure("empty", truth: true)
+        text.string = "あい"; wait(0.6); measure("two letters", truth: true); text.string = ""; wait(0.6)
         for k in [45, 14, 40, 31] { press(CGKeyCode(k)) } // neko
         expect("ねこ", "romaji"); photo("live-romaji")
         press(1); wait(0.1); press(51); expect("", "delete cancels unfinished romaji")
