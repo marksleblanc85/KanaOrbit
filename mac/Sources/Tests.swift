@@ -112,6 +112,32 @@ final class LiveTest: NSObject, NSApplicationDelegate {
     private func expect(_ s: String, _ what: String) { wait(0.25); check(text.string == s, "\(what): \(text.string)"); text.string = "" }
 
     func applicationDidFinishLaunching(_ note: Notification) { Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { _ in self.go() } }
+    /// The real job: find the cursor, type and read the selection in a different app.
+    private func otherApp() {
+        let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("kana-test.txt")
+        try? "".write(to: file, atomically: true, encoding: .utf8)
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/open"); p.arguments = ["-a", "TextEdit", file.path]
+        try? p.run(); p.waitUntilExit()
+        for _ in 0..<40 where NSWorkspace.shared.frontmostApplication?.bundleIdentifier != "com.apple.TextEdit" { wait(0.25) }
+        wait(1.5)
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none"
+        check(front == "com.apple.TextEdit", "TextEdit in front: \(front)")
+        let caret = Controller.caret(flip: NSScreen.screens[0].frame.maxY)
+        check(caret != nil, "finds its cursor: \(caret.map { "\($0)" } ?? "none")")
+        c.setScript(false); wait(0.6)
+        if let q = caret { check(hypot(c.panel.frame.midX - q.x, c.panel.frame.midY - q.y) < 170, "opens near it") }
+        for k in [1, 32, 1, 4, 34] { press(CGKeyCode(k)) } // sushi
+        mouse(12, [.mouseMoved, .leftMouseDown, .leftMouseUp]); mouse(4, [.mouseMoved, .leftMouseDown, .leftMouseUp]); wait(0.3)
+        photo("textedit")
+        check(NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.TextEdit", "it keeps focus")
+        press(53); wait(0.4)
+        Keys.tap(0, .maskCommand); wait(0.4) // select all
+        var got: String?, done = false
+        DispatchQueue.global().async { let s = Speech.highlighted(); DispatchQueue.main.async { got = s; done = true } }
+        for _ in 0..<30 where !done { wait(0.1) }
+        check(got?.trimmingCharacters(in: .whitespacesAndNewlines) == "すしそ", "types into it and reads the selection: \(got ?? "nothing")")
+        NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.TextEdit" }?.forceTerminate()
+    }
     private func go() {
         window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 620, height: 460), styleMask: [.titled], backing: .buffered, defer: false)
         window.title = "Notes"; window.isReleasedWhenClosed = false
@@ -127,7 +153,7 @@ final class LiveTest: NSObject, NSApplicationDelegate {
         for k in [45, 14, 40, 31] { press(CGKeyCode(k)) } // neko
         expect("ねこ", "romaji"); photo("live-romaji")
         press(1); wait(0.1); press(51); expect("", "delete cancels unfinished romaji")
-        press(125); press(124); press(36); expect("き", "arrows and Return")
+        press(125); press(124); press(36); expect("ち", "arrows and Return")
         press(18, shift: true); expect("！", "exclamation mark")
         mouse(12, [.mouseMoved, .leftMouseDown, .leftMouseUp]); mouse(0, [.mouseMoved, .leftMouseDown, .leftMouseUp]); expect("さ", "mouse"); photo("live-mouse")
         text.string = "あい"; text.setSelectedRange(NSRange(location: 2, length: 0)); mouse(1, [.mouseMoved, .rightMouseDown, .rightMouseUp]); expect("あ", "right-click erases")
@@ -135,7 +161,11 @@ final class LiveTest: NSObject, NSApplicationDelegate {
         c.setScript(true); press(45); press(0); expect("ナ", "katakana")
         press(53); wait(0.5); check(!c.open && !c.panel.isVisible, "Esc closes")
         press(0); expect("a", "keys are free after closing")
-        let light = c.settings; light.theme = "light"; c.setScript(false); wait(0.5); photo("live-light"); c.dismiss()
+        // A busy background shows what the glass does.
+        text.backgroundColor = NSColor(patternImage: NSImage(size: NSSize(width: 90, height: 90), flipped: false) { r in
+            NSGradient(colors: [.systemTeal, .systemPink, .systemYellow])!.draw(in: r, angle: 45); return true })
+        for t in ["light", "dark"] { c.settings.theme = t; c.setScript(false); wait(0.6); photo("glass-\(t)"); c.dismiss(); wait(0.4) }
+        otherApp()
         print(failures == 0 ? "LIVE PASS" : "LIVE \(failures) FAILED"); exit(failures == 0 ? 0 : 1)
     }
 }

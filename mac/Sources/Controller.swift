@@ -22,7 +22,7 @@ final class Controller: NSObject, WheelMouse {
     private var owner: pid_t = 0 // the app being typed into
     private var goal = CGPoint.zero, at = CGPoint.zero // centre of the wheel, in screen coordinates
     private var link: CADisplayLink?, lastTick: CFTimeInterval = 0
-    private var tracker: Timer?, holdTimer: Timer?, mouseMonitor: Any?
+    private var tracker: Timer?, holdTimer: Timer?, mouseMonitors: [Any] = []
     private var finding = false
     private let finder = DispatchQueue(label: "caret", qos: .userInteractive)
 
@@ -187,10 +187,12 @@ final class Controller: NSObject, WheelMouse {
         panel.ignoresMouseEvents = true
         panel.alphaValue = view.shown
         panel.orderFrontRegardless()
-        tracker = Timer(timeInterval: 0.09, repeats: true) { [weak self] _ in self?.track() }
+        tracker = Timer(timeInterval: 0.09, repeats: true) { [weak self] _ in self?.catchMouse(); self?.track() }
         RunLoop.main.add(tracker!, forMode: .common)
         // The open centre and the corners belong to the app beneath, so clicks there pass through.
-        mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in self?.catchMouse() }
+        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+        mouseMonitors = [NSEvent.addGlobalMonitorForEvents(matching: moves) { [weak self] _ in self?.catchMouse() },
+                         NSEvent.addLocalMonitorForEvents(matching: moves) { [weak self] e in self?.catchMouse(); return e }].compactMap { $0 }
         catchMouse()
         wake()
     }
@@ -200,7 +202,7 @@ final class Controller: NSObject, WheelMouse {
         stopKeys(); kana.punctuation = false; clearPending(); keys = false
         tracker?.invalidate(); tracker = nil
         holdTimer?.invalidate()
-        if let m = mouseMonitor { NSEvent.removeMonitor(m); mouseMonitor = nil }
+        mouseMonitors.forEach(NSEvent.removeMonitor); mouseMonitors = []
         panel.ignoresMouseEvents = true
         held = false; dragging = false; view.hot = nil; view.pressed = nil
         wake()
@@ -368,10 +370,8 @@ final class Controller: NSObject, WheelMouse {
         if type == .keyUp { return swallowed.remove(code) != nil }
         guard type == .keyDown, e.flags.isDisjoint(with: [.maskCommand, .maskControl, .maskAlternate]) else { return false }
         if Controller.front != owner { dismiss(); return false }
-        var n = 0, chars = [UniChar](repeating: 0, count: 4)
-        e.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &n, unicodeString: &chars)
         let shift = e.flags.contains(.maskShift)
-        var text = String(utf16CodeUnits: chars, count: n)
+        var text = NSEvent(cgEvent: e)?.characters ?? ""
         if !shift { text = text.lowercased() } // Caps Lock
         let used = key(code, text, shift: shift, again: e.getIntegerValueField(.keyboardEventAutorepeat) != 0)
         if used { swallowed.insert(code) }
