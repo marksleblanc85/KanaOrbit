@@ -8,14 +8,15 @@ Press <kbd>Insert</kbd> in any text field and the wheel appears with your text v
 
 - **One small program.** Nothing to install, and no Japanese input method or network needed.
 - **Mouse, arrow keys or romaji.** Use whichever is quickest and switch between them freely.
-- **Made for learners.** Every kana shows its reading, and you can hold a vowel to hear it.
+- **Made for learners.** Every kana shows its reading, and you can hold one to hear it.
+- **Reads aloud.** Highlight Japanese text in most apps and press a key to hear it, kanji included.
 - **Quiet by design.** Frosted glass in light or dark, matching Windows, with your accent colour marking the selection.
 
 ## Get started
 
 1. Download [`KanaOrbit.exe`](KanaOrbit.exe) and run it. It waits in the tray.
 2. Click in a text field.
-3. Press <kbd>Insert</kbd> for hiragana or <kbd>Home</kbd> for katakana. Press it again, or <kbd>Esc</kbd>, to close. You can [change both keys](#change-the-open-keys).
+3. Press <kbd>Insert</kbd> for hiragana or <kbd>Home</kbd> for katakana. Press it again, or <kbd>Esc</kbd>, to close. You can [change both keys](#change-the-shortcut-keys).
 
 Requires 64-bit Windows with .NET Framework 4.x, which Windows 10 and 11 include. Tested on Windows 10.
 
@@ -40,7 +41,7 @@ Point at a column, scroll to the row you want and click. The wheel holds still w
 
 - Press a row and release on a letter to type it in one movement.
 - Click a row again for its other forms: か → が, は → ば → ぱ, や → ゃ.
-- Hold あ い う え お to hear them.
+- Hold a letter to hear it.
 - Shift-drag to park the wheel. Right-click the inner ring for the menu.
 
 ### Arrow keys
@@ -59,9 +60,17 @@ Type whole words, as in the clip at the top: `sushi`, `neko`, `gakkou`, `nihongo
 
 Press the other open key, or middle-click, to swap. Readings are lowercase for hiragana and UPPERCASE for katakana.
 
-## Change the open keys
+## Read aloud
 
-Right-click the tray icon, open **Shortcuts**, choose **Hiragana** or **Katakana**, and press the key you want. It works straight away and is remembered.
+Highlight some Japanese text and press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>. Press it again to stop.
+
+Speech uses the Japanese voices that come with Windows, so nothing is sent online. If you do not have one, add Japanese in Windows under **Settings > Time & language > Speech**. Choose the voice, or a slower pace, from **Voice** in the tray menu. Without a Japanese voice, holding あ い う え お plays a recording instead.
+
+Some apps do not say what is highlighted. For those, Kana Orbit copies the text and then puts your clipboard back. The copied text may still show in Windows clipboard history if you have that turned on.
+
+## Change the shortcut keys
+
+Right-click the tray icon, open **Shortcuts**, choose **Hiragana**, **Katakana** or **Read aloud**, and press the key you want. It works straight away and is remembered.
 
 - Function keys and <kbd>Insert</kbd>, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd>, <kbd>Pause</kbd> and <kbd>Scroll Lock</kbd> can be used alone.
 - Letters, numbers and punctuation need two of Ctrl, Alt and Shift, such as <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd>. <kbd>Ctrl</kbd>+<kbd>Space</kbd> also works.
@@ -73,7 +82,7 @@ You can also edit `KanaOrbit.ini` while the program is closed, for example `hira
 
 ![The wheel in its dark and light themes](docs/themes.png)
 
-Right-click the tray icon to change the theme, frosted glass, highlight colour, opacity, size, typeface and shortcuts, or to turn readings, romaji and cursor following on or off. The theme matches Windows unless you choose Light or Dark. Choices are saved in `KanaOrbit.ini` beside the program. Animation and glass are skipped if animation or transparency is turned off in Windows.
+Right-click the tray icon to change the theme, frosted glass, highlight colour, opacity, size, typeface, voice and shortcuts, or to turn readings, romaji and cursor following on or off. The theme matches Windows unless you choose Light or Dark. Choices are saved in `KanaOrbit.ini` beside the program. Animation and glass are skipped if animation or transparency is turned off in Windows.
 
 ## Limits
 
@@ -93,7 +102,8 @@ Run `Build.ps1` in PowerShell. It uses the C# compiler that comes with .NET Fram
 | `Wheel.cs` | Geometry, drawing and motion |
 | `Glass.cs` | The frosted glass backdrop |
 | `Menu.cs` | Tray icon, menu and settings |
-| `Shortcuts.cs` | The open keys and the window for changing them |
+| `Speech.cs` | Speaking letters and highlighted text |
+| `Shortcuts.cs` | The shortcut keys and the window for changing them |
 
 `KanaOrbit.exe /test <folder>` runs the self-test and saves pictures of the wheel. `KanaOrbit.exe /preview` opens a copy beside one that is already running.
 

@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-// The two keys that open the wheel, and the window for changing them.
+// The keys that work everywhere, and the window for changing them.
 partial class KanaOrbit {
  struct Combo {
   public int Key;public uint Mods; // Mods as RegisterHotKey expects: 1 Alt, 2 Ctrl, 4 Shift
@@ -44,26 +44,28 @@ partial class KanaOrbit {
   }
  }
 
- static readonly Combo[] defaults={new Combo(0x2D,0),new Combo(0x24,0)};
- static readonly string[] scripts={"Hiragana","Katakana"};
- readonly Combo[] combos={defaults[0],defaults[1]}; // hiragana, katakana; hotkey ids 1 and 2
- readonly bool[] claimed=new bool[2];
+ static readonly Combo[] defaults={new Combo(0x2D,0),new Combo(0x24,0),new Combo('R',3)};
+ static readonly string[] purposes={"Hiragana","Katakana","Read aloud"};
+ readonly Combo[] combos={defaults[0],defaults[1],defaults[2]};
+ readonly bool[] claimed=new bool[3];
+ const int ReadId=20;
+ static int ComboId(int i){return i==2?ReadId:i+1;}
 
- void ClaimCombos(){for(int i=0;i<2;i++)if(!claimed[i])claimed[i]=RegisterHotKey(Handle,i+1,NoRepeat|combos[i].Mods,(uint)combos[i].Key);}
- void ReleaseCombos(){for(int i=0;i<2;i++)if(claimed[i]){UnregisterHotKey(Handle,i+1);claimed[i]=false;}}
+ void ClaimCombos(){for(int i=0;i<3;i++)if(!claimed[i])claimed[i]=RegisterHotKey(Handle,ComboId(i),NoRepeat|combos[i].Mods,(uint)combos[i].Key);}
+ void ReleaseCombos(){for(int i=0;i<3;i++)if(claimed[i]){UnregisterHotKey(Handle,ComboId(i));claimed[i]=false;}}
  void ReportCombos(){
-  if(claimed[0]&&claimed[1])return;
-  bool both=!claimed[0]&&!claimed[1];
-  Tell("Another program is using "+(both?combos[0]+" and "+combos[1]:combos[claimed[0]?1:0].ToString())+". Right-click this icon and open Shortcuts to choose "+(both?"other keys.":"another key."));
+  var taken=new System.Collections.Generic.List<string>();
+  for(int i=0;i<3;i++)if(!claimed[i])taken.Add(combos[i].ToString());
+  if(taken.Count>0)Tell("Another program is using "+string.Join(" and ",taken)+". Right-click this icon and open Shortcuts to choose "+(taken.Count>1?"other keys.":"another key."));
  }
  // Returns what went wrong, or null once the new key is working. The old keys are released while this runs.
  string TryCombo(int which,Combo c){
   if(!c.Usable)return "Use a function key, or add Ctrl+Alt";
-  Combo mine=combos[which],other=combos[1-which];
-  if(!c.Same(other)){
-   if(!RegisterHotKey(Handle,which+1,NoRepeat|c.Mods,(uint)c.Key))return c+" is used by another program";
-   UnregisterHotKey(Handle,which+1);
-  }else combos[1-which]=mine; // choosing the other script's key swaps the two
+  int other=-1;for(int i=0;i<3;i++)if(i!=which&&combos[i].Same(c))other=i;
+  if(other<0){
+   if(!RegisterHotKey(Handle,ComboId(which),NoRepeat|c.Mods,(uint)c.Key))return c+" is used by another program";
+   UnregisterHotKey(Handle,ComboId(which));
+  }else combos[other]=combos[which]; // choosing a key already used here swaps the two
   combos[which]=c;return null;
  }
  void EditCombo(int which){
@@ -71,7 +73,7 @@ partial class KanaOrbit {
   using(var w=new KeyWindow(this,which))w.ShowDialog();
   ClaimCombos();ReportCombos();Save();
  }
- void ResetCombos(){ReleaseCombos();for(int i=0;i<2;i++)combos[i]=defaults[i];ClaimCombos();ReportCombos();}
+ void ResetCombos(){ReleaseCombos();for(int i=0;i<3;i++)combos[i]=defaults[i];ClaimCombos();ReportCombos();}
 
  class KeyWindow:Form {
   readonly KanaOrbit app;readonly int which;readonly float u;
@@ -115,7 +117,7 @@ partial class KanaOrbit {
   }
   protected override void OnPaint(PaintEventArgs e){
    var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-   Line(g,scripts[which]+" shortcut",30,14,Mix(app.Surface,app.Ink,.78),false);
+   Line(g,purposes[which]+" shortcut",30,14,Mix(app.Surface,app.Ink,.78),false);
    string label=shown.Replace("+"," + ");
    using(var f=new Font("Segoe UI Semibold",22*u,GraphicsUnit.Pixel)){
     var flags=TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine;

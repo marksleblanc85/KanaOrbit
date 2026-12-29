@@ -10,8 +10,13 @@ OPEN
   Home              Katakana (READINGS IN UPPERCASE)
   Press the same key again, or Esc, to close. Switching apps also closes it.
 
-CHANGE THE OPEN KEYS
-  Right-click the tray icon, open Shortcuts, choose Hiragana or Katakana, then press the key you want.
+READ ALOUD
+  Highlight Japanese text in most apps and press Ctrl+Alt+R. Press it again to stop.
+  It uses the Japanese voices that come with Windows. To add one, open Settings, Time & language, Speech.
+  Choose the voice or a slower pace from Voice in the tray menu.
+
+CHANGE THE SHORTCUT KEYS
+  Right-click the tray icon, open Shortcuts, choose Hiragana, Katakana or Read aloud, then press the key you want.
   Function keys, Insert, Home, End, Page Up, Page Down, Pause and Scroll Lock can be used alone.
   Letters, numbers and punctuation need two of Ctrl, Alt and Shift, such as Ctrl+Alt+H. Ctrl+Space also works.
 
@@ -22,7 +27,7 @@ MOUSE
   Drag              Press a row, release on a letter
   Right-click       On a letter: erase. On a row: menu
   Middle-click      Swap hiragana and katakana
-  Hold a vowel      Hear it (あ い う え お)
+  Hold a letter     Hear it
   Shift-drag        Park the wheel until it is next opened
 
 ARROW KEYS

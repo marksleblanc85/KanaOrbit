@@ -77,19 +77,27 @@ partial class KanaOrbit {
   t=Sub("Highlight");
   Item(t,"Windows accent",null,()=>!mono,()=>{mono=false;ApplyAccent();});
   Item(t,"Greyscale",null,()=>mono,()=>{mono=true;ApplyAccent();});
+  if(Voices().Count>0){
+   t=Sub("Voice");
+   foreach(var v in Voices()){string name=v.Key;Item(t,name,null,()=>CurrentVoice()==name,()=>{voiceName=name;Say("こんにちは");});}
+   t.Add(new ToolStripSeparator());
+   Item(t,"Speak slowly",null,()=>slowly,()=>{slowly=!slowly;Say("こんにちは");});
+  }
   t=Sub("Shortcuts");
   var openHira=Item(t,"Hiragana…",null,null,()=>BeginInvoke((Action)(()=>EditCombo(0))));
   var openKana=Item(t,"Katakana…",null,null,()=>BeginInvoke((Action)(()=>EditCombo(1))));
+  var openRead=Item(t,"Read aloud…",null,null,()=>BeginInvoke((Action)(()=>EditCombo(2))));
   t.Add(new ToolStripSeparator());
-  Item(t,"Use Insert and Home",null,()=>combos[0].Same(defaults[0])&&combos[1].Same(defaults[1]),ResetCombos);
+  Item(t,"Use the original keys",null,()=>combos[0].Same(defaults[0])&&combos[1].Same(defaults[1])&&combos[2].Same(defaults[2]),ResetCombos);
   sync.Add(()=>{
    hira.ShortcutKeyDisplayString=openHira.ShortcutKeyDisplayString=combos[0].ToString();
    kana.ShortcutKeyDisplayString=openKana.ShortcutKeyDisplayString=combos[1].ToString();
+   openRead.ShortcutKeyDisplayString=combos[2].ToString();
   });
   t=Sub("Controls");
   foreach(var pair in new[]{
    "Change row|Scroll  or  ↑ ↓","Choose a letter|← →","Type it|Click  or  Enter","Erase|Right-click  or  Delete","-",
-   "Row, then letter|Drag across","Voiced and small forms|Click the row again","Swap scripts|Middle-click","Hear a vowel|Hold あ い う え お","Park the wheel|Shift-drag","-","Close|Esc"}){
+   "Row, then letter|Drag across","Voiced and small forms|Click the row again","Swap scripts|Middle-click","Hear a letter|Hold it","Read highlighted text|See Shortcuts","Park the wheel|Shift-drag","-","Close|Esc"}){
    if(pair=="-"){t.Add(new ToolStripSeparator());continue;}
    var p=pair.Split('|');Item(t,p[0],p[1],null,null);
   }
@@ -138,16 +146,19 @@ partial class KanaOrbit {
      case "romaji":phonetic=v!="0";break;
      case "follow":follow=v!="0";break;
      case "hiragana":if(Combo.Parse(v,out c))combos[0]=c;break;
+     case "readaloud":if(Combo.Parse(v,out c))combos[2]=c;break;
+     case "voice":voiceName=v==""?null:v;break;
+     case "slowly":slowly=v=="1";break;
      case "katakana":if(Combo.Parse(v,out c))combos[1]=c;break;
     }
    }
   }catch(IOException){}catch(UnauthorizedAccessException){}
-  if(combos[0].Same(combos[1])){combos[0]=defaults[0];combos[1]=defaults[1];}
+  if(combos[0].Same(combos[1])||combos[0].Same(combos[2])||combos[1].Same(combos[2]))for(int i=0;i<3;i++)combos[i]=defaults[i];
   SetFace(typeface);labelsOn=labels?1:0;
  }
  void Save(){
   if(!persist)return;
-  try{File.WriteAllLines(settingsPath,new[]{"typeface="+face,"size="+zoom,"opacity="+alpha,"theme="+theme,"frosted="+(frosted?1:0),"greyscale="+(mono?1:0),"readings="+(labels?1:0),"romaji="+(phonetic?1:0),"follow="+(follow?1:0),"hiragana="+combos[0],"katakana="+combos[1]});}
+  try{File.WriteAllLines(settingsPath,new[]{"typeface="+face,"size="+zoom,"opacity="+alpha,"theme="+theme,"frosted="+(frosted?1:0),"greyscale="+(mono?1:0),"readings="+(labels?1:0),"romaji="+(phonetic?1:0),"follow="+(follow?1:0),"hiragana="+combos[0],"katakana="+combos[1],"readaloud="+combos[2],"voice="+voiceName,"slowly="+(slowly?1:0)});}
   catch(IOException){}catch(UnauthorizedAccessException){}
  }
 }

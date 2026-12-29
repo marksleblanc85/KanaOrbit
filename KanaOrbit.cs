@@ -134,7 +134,9 @@ partial class KanaOrbit:Form {
   if(open){LeaveSymbols();ClearPending();Refresh(false);}else Open();
  }
 
+ readonly bool preview;
  public KanaOrbit(bool test,bool preview){
+  this.preview=preview;
   InitMap();FormBorderStyle=FormBorderStyle.None;AutoScaleMode=AutoScaleMode.None;StartPosition=FormStartPosition.Manual;
   ClientSize=new Size(320,320);ShowInTaskbar=false;Text="Kana Orbit";
   for(int i=0;i<5;i++){audio[i]=new SoundPlayer(Assembly.GetExecutingAssembly().GetManifestResourceStream(pitch[i]+".wav"));audio[i].Load();}
@@ -149,10 +151,10 @@ partial class KanaOrbit:Form {
   tray.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left){if(open)Dismiss();else Open();}};
   if(!preview)ReportCombos();
   tracker.Tick+=(s,e)=>Track();
-  holdTimer.Tick+=(s,e)=>{holdTimer.Stop();if(held&&pressed>=0&&pressed<5){audio[pressed].Play();Pulse(pressed);pressed=-1;}};
+  holdTimer.Tick+=(s,e)=>{holdTimer.Stop();if(held&&CanHear(pressed)){Hear(pressed);Pulse(pressed);pressed=-1;}};
   Application.Idle+=OnIdle;
   FormClosed+=(s,e)=>{
-   quitting=true;Application.Idle-=OnIdle;ReleaseKeys();ReleaseCombos();tracker.Stop();
+   quitting=true;Application.Idle-=OnIdle;ReleaseKeys();ReleaseCombos();Hush();tracker.Stop();
    tray.Visible=false;tray.Dispose();FreeSurface();DropGlass();
   };
  }
@@ -223,7 +225,7 @@ partial class KanaOrbit:Form {
   if((ModifierKeys&Keys.Shift)!=0){dragging=manual=true;return;}
   pressed=h;rowJustSet=false;
   if(h>=10&&(h-10!=row||pending.Length>0)){rowJustSet=true;Act(h);} // rows respond on press so a drag can continue
-  if(h<5&&Id==0&&!punctuation&&pending.Length==0)holdTimer.Start();
+  if(CanHear(h))holdTimer.Start();
   Wake();
  }
  protected override void OnMouseUp(MouseEventArgs e){
@@ -302,6 +304,7 @@ partial class KanaOrbit:Form {
  }
  void KeyAction(int id){
   if(id==1||id==2){Script(id==2);return;}
+  if(id==ReadId){ReadAloud();return;}
   if(!open||!activeKeys.Contains(id))return;
   if(owner!=GetForegroundWindow()){Dismiss();return;}
   if(id==EscapeId){if(punctuation){LeaveSymbols();Refresh(false);}else Dismiss();return;}
@@ -382,6 +385,8 @@ partial class KanaOrbit:Form {
    File.WriteAllLines(f.settingsPath,new[]{"hiragana=A","katakana=Insert"});
    f.combos[0]=defaults[0];f.combos[1]=defaults[1];f.LoadSettings();
    Check(f.combos[0].Same(defaults[0])&&f.combos[1].Same(defaults[1]),"bad shortcuts fall back");
+   Check(IsJapanese("漢字")&&IsJapanese("aカ")&&!IsJapanese("hello, 1"),"japanese text");
+   Check(Sounded("は")=="ハ"&&Sounded("きゃ")=="キャ","sounded kana");
    File.Delete(f.settingsPath);f.persist=false;
 
    Action<string,int> shot=(name,scale)=>{f.S=scale;f.Refresh(true);using(var b=f.Frame()){
