@@ -1,0 +1,8 @@
+# Personal settings
+KanaOrbit.ini
+
+# Test output, old builds and packages
+check.txt
+/*.png
+KanaOrbit-previous.exe
+*.zip
