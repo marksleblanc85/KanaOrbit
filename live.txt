@@ -1,0 +1,46 @@
+reduce transparency false
+accessibility true, front true
+ok   opens
+     empty: range 0,0 zero (495.0, 278.0, 0.0, 30.0) before - frame (200.0, 108.0, 620.0, 460.0) caret (495.0, 445.0)
+ok   centres on the cursor, empty: off by 0.0, 0.0
+     wheel 495.0,445.0
+     two letters: range 2,0 zero (519.5920146856356, 308.0, 0.0, 30.0) before (495.0, 338.0, 24.592014685635604, 30.0) frame (200.0, 108.0, 620.0, 460.0) caret (519.5920146856356, 415.0)
+ok   centres on the cursor, two letters: off by -0.5920146856356041, 0.0
+     wheel 519.0,415.0
+     new line: range 3,0 zero (495.0, 308.0, 0.0, 30.0) before (519.5920146856356, 308.0, 5.407985314364396, 30.0) frame (200.0, 78.0, 620.0, 490.0) caret (495.0, 415.0)
+ok   centres on the cursor, new line: off by 0.0, 0.0
+     wheel 495.0,415.0
+     blank line: range 3,0 zero (495.0, 308.0, 0.0, 30.0) before (495.0, 308.0, 30.0, 30.0) frame (200.0, 78.0, 620.0, 490.0) caret (495.0, 415.0)
+ok   centres on the cursor, blank line: off by 0.0, 0.0
+     wheel 495.0,415.0
+     start of a line: range 3,0 zero (495.0, 278.0, 0.0, 30.0) before (519.5920146856356, 278.0, 5.407985314364396, 30.0) frame (200.0, 48.0, 620.0, 520.0) caret (495.0, 445.0)
+ok   centres on the cursor, start of a line: off by 0.0, 0.0
+     wheel 495.0,445.0
+     mid line: range 1,0 zero (519.5920146856356, 218.0, 0.0, 30.0) before (495.0, 248.0, 24.592014685635604, 30.0) frame (200.0, 48.0, 620.0, 520.0) caret (519.5920146856356, 505.0)
+     wheel 519.0,505.0
+ok   romaji: ねこ
+ok   delete cancels unfinished romaji: 
+ok   arrows and Return: ち
+ok   exclamation mark: ！
+ok   mouse: さ
+ok   right-click erases: あ
+ok   hold speaks
+ok   hold types nothing: 
+ok   katakana: ナ
+ok   Esc closes
+ok   keys are free after closing: a
+ok   TextEdit in front: com.apple.TextEdit
+     TextEdit empty: no element
+     TextEdit empty, a second later: range 0,0 zero (89.0, 74.0, 0.0, 13.0) before - frame (79.0, 87.0, 656.0, 384.0) caret (89.0, 674.5)
+     wheel 495.0,445.0
+ok   finds its cursor: (89.0, 674.5)
+ok   opens near it
+ok   it keeps focus
+ok   types into it and reads the selection: すしぞ
+     TextEdit: range 67,0 zero (433.373046875, 230.0, 0.0, 13.0) before (426.75048828125, 243.0, 6.62255859375, 13.0) frame (79.0, 87.0, 656.0, 384.0) caret (433.373046875, 518.5)
+     wheel 433.0,518.0
+ok   TextEdit end: cursor (433.373046875, 518.5), line at 518.5, wheel 433.0,518.0
+ok   TextEdit middle: cursor (426.75048828125, 518.5), line at 518.5, wheel 426.0,518.0
+ok   TextEdit start: cursor (89.0, 518.5), line at 518.5, wheel 160.0,518.0
+ok   TextEdit blank: cursor (89.0, 531.5), line at 531.5, wheel 160.0,531.0
+LIVE PASS

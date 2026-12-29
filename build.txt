@@ -1,0 +1,2 @@
+build/Kana Orbit.app: replacing existing signature
+Built build/Kana Orbit.app
