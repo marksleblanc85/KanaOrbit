@@ -82,7 +82,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         var t = sub("Shortcuts")
         for (i, name) in ["Hiragana", "Katakana", "Read Aloud"].enumerated() {
-            hint(item(t, name + "…") { DispatchQueue.main.async { self.edit(i, name) } }, name + "…") { self.s.combos[i].label }
+            hint(item(t, name + "…", on: nil) { DispatchQueue.main.async { self.edit(i, name) } }, name + "…") { self.s.combos[i].label }
         }
         t.addItem(.separator())
         item(t, "Use the Original Keys", on: { self.s.combos == Combo.defaults }) { self.s.combos = Combo.defaults; self.hotKeys.claim(self.s.combos) }
@@ -95,7 +95,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             m.attributedTitle = NSAttributedString(string: what + "\t" + how, attributes: [.font: NSFont.menuFont(ofSize: 0), .paragraphStyle: p])
         }
         menu.addItem(.separator())
-        item(menu, "Quit Kana Orbit") { NSApp.terminate(nil) }
+        item(menu, "Quit Kana Orbit", on: nil) { NSApp.terminate(nil) }
     }
     func menuWillOpen(_ m: NSMenu) { wheel.menuShowing = true; sync.forEach { $0() } }
     func menuDidClose(_ m: NSMenu) { wheel.menuShowing = false }

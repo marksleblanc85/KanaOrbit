@@ -85,7 +85,11 @@ final class LiveTest: NSObject, NSApplicationDelegate {
     private var window: NSWindow!, text: NSTextView!, failures = 0
     init(_ folder: String) { self.folder = folder }
     private func check(_ ok: Bool, _ what: String) { print("\(ok ? "ok  " : "FAIL") \(what)"); fflush(stdout); if !ok { failures += 1 } }
-    private func wait(_ s: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: s)) }
+    private func wait(_ s: Double) {
+        // Hand events to the app while waiting, as its own loop would.
+        let end = Date(timeIntervalSinceNow: s)
+        while Date() < end { if let e = NSApp.nextEvent(matching: .any, until: end, inMode: .default, dequeue: true) { NSApp.sendEvent(e) } }
+    }
     private func press(_ code: CGKeyCode, shift: Bool = false) {
         for down in [true, false] {
             let e = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: code, keyDown: down)!
