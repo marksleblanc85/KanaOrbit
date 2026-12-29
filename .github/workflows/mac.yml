@@ -17,6 +17,7 @@ jobs:
       - name: Self-test
         run: '"mac/build/Kana Orbit.app/Contents/MacOS/KanaOrbit" --test out 2>&1 | tee out/test.txt; exit ${PIPESTATUS[0]}'
       - name: Live test
+        if: success() || failure()
         timeout-minutes: 2
         run: '"mac/build/Kana Orbit.app/Contents/MacOS/KanaOrbit" --live out 2>&1 | tee out/live.txt; exit ${PIPESTATUS[0]}'
       # The app and test pictures go to the mac-build branch, which always holds only the latest build.

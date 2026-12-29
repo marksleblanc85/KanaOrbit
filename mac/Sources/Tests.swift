@@ -13,9 +13,14 @@ enum SelfTest {
             for ch in key {
                 if ch == "'" { got += k.pending == "n" ? "ん" : ""; k.pending = ""; k.afterNN = false } else { got += k.parse(ch) }
             }
+            if k.pending == "n" { got += "ん" } // the wheel shows a final n as waiting until the next key
             check(got == want, "romaji \(key): \(got) not \(want)")
         }
         k.pending = ""; k.afterNN = false
+        _ = k.parse("s"); k.selectPrefix(); check(k.row == 2 && k.parse("u") == "す", "su")
+        check(k.reveal("じゃ") == 0 && k.row == 2 && k.variant == 1, "reveal ja")
+        check(k.reveal("ん") == 5 && k.reveal("ぽ") == 4 && k.row == 5 && k.variant == 2, "reveal po")
+        check(k.reveal("っ") == nil, "reveal small tsu")
         for i in 0..<10 {
             k.row = 2; k.variant = 1; c.act(7)
             check(k.punctuation && k.cell(i).text == Kana.symbols[i], "symbol \(i)")
